@@ -22,9 +22,9 @@ fi
 # Wine Staging (observed 2026-12-21, GUI and /auto both, no window).
 mkdir -p /data/home
 chown -R mt5:mt5 "$WINEPREFIX" /data/home 2>/dev/null || true
-run_wine() {
-  runuser -u mt5 -- env HOME=/data/home DISPLAY=:99     WINEPREFIX="$WINEPREFIX" WINEDEBUG=err+all     WINEDLLOVERRIDES="mscoree=d" "$@"
-}
+RUN_WINE=(runuser -u mt5 -- env HOME=/data/home DISPLAY=:99
+  WINEPREFIX="$WINEPREFIX" WINEDEBUG=err+all WINEDLLOVERRIDES="mscoree=d")
+run_wine() { "${RUN_WINE[@]}" "$@"; }
 log "WINEPREFIX=$WINEPREFIX"
 log "wine: $(wine --version 2>&1)"
 
@@ -49,7 +49,7 @@ TERMINAL="$WINEPREFIX/drive_c/Program Files/MetaTrader 5/terminal64.exe"
 if [ ! -f "$TERMINAL" ]; then
   log "step 3/6 initializing Wine prefix (win10)"
   run_wine winecfg -v win10 2>&1 | tail -5 || true
-  timeout 120 run_wine wineboot --init 2>&1 | tail -5 || true
+  timeout 120 "${RUN_WINE[@]}" wineboot --init 2>&1 | tail -5 || true
   run_wine wineserver -w 2>/dev/null || true
 
   # Wine Mono provides the .NET runtime the MT5 installer needs; with
@@ -59,7 +59,7 @@ if [ ! -f "$TERMINAL" ]; then
     log "step 4/6 installing Wine Mono 8.0.0"
     if curl -fsSL --max-time 300 -o /tmp/mono.msi \
         https://dl.winehq.org/wine/wine-mono/8.0.0/wine-mono-8.0.0-x86.msi; then
-      timeout 600 run_wine wine msiexec /i /tmp/mono.msi /qn 2>&1 | tail -5
+      timeout 600 "${RUN_WINE[@]}" wine msiexec /i /tmp/mono.msi /qn 2>&1 | tail -5
       log "mono msiexec exit=${PIPESTATUS[0]}"
     else
       log "WARNING: Mono download failed"
@@ -77,7 +77,7 @@ if [ ! -f "$TERMINAL" ]; then
   ls -l /tmp/mt5setup.exe
 
   log "step 6/6 MT5 install: /auto first, GUI installer as fallback"
-  timeout 900 run_wine wine /tmp/mt5setup.exe /auto 2>&1 | tail -20
+  timeout 900 "${RUN_WINE[@]}" wine /tmp/mt5setup.exe /auto 2>&1 | tail -20
   log "mt5setup /auto exit=${PIPESTATUS[0]}"
   for i in $(seq 1 24); do [ -f "$TERMINAL" ] && break; sleep 5; done
   if [ ! -f "$TERMINAL" ]; then
