@@ -40,29 +40,46 @@ log "noVNC listening on 6901"
 TERMINAL="$WINEPREFIX/drive_c/Program Files/MetaTrader 5/terminal64.exe"
 
 if [ ! -f "$TERMINAL" ]; then
-  log "step 3/6 initializing Wine prefix (win11)"
-  winecfg -v win11 >/tmp/winecfg.log 2>&1 || true
-  timeout 120 wineboot --init >/tmp/wineboot.log 2>&1 || true
+  log "step 3/6 initializing Wine prefix (win10)"
+  winecfg -v win10 2>&1 | tail -5 || true
+  timeout 120 wineboot --init 2>&1 | tail -5 || true
+  wineserver -w 2>/dev/null || true
 
-  log "step 4/6 installing WebView2 runtime (silent, best effort)"
-  if curl -fsSL --max-time 120 -o /tmp/webview2.exe https://go.microsoft.com/fwlink/p/?LinkId=2124703; then
-    timeout 300 wine /tmp/webview2.exe /silent /install >/tmp/webview2.log 2>&1 \
-      && log "WebView2 installed" || log "WebView2 install returned $? (continuing)"
+  # Wine Mono provides the .NET runtime the MT5 installer needs; with
+  # mscoree=d and no Mono installed, mt5setup /auto exits 0 in seconds
+  # without installing anything (observed 2026-12-21).
+  if [ ! -d "$WINEPREFIX/drive_c/windows/mono" ]; then
+    log "step 4/6 installing Wine Mono 8.0.0"
+    if curl -fsSL --max-time 300 -o /tmp/mono.msi \
+        https://dl.winehq.org/wine/wine-mono/8.0.0/wine-mono-8.0.0-x86.msi; then
+      timeout 600 wine msiexec /i /tmp/mono.msi /qn 2>&1 | tail -5
+      log "mono msiexec exit=${PIPESTATUS[0]}"
+    else
+      log "WARNING: Mono download failed"
+    fi
+    wineserver -k 2>/dev/null || true
+    sleep 5
   else
-    log "WebView2 download failed (continuing)"
+    log "step 4/6 Wine Mono already present"
   fi
 
   log "step 5/6 downloading official mt5setup.exe"
   curl -fsSL --max-time 300 -o /tmp/mt5setup.exe \
-    https://download.mql5.com/cdn/web/metaquotes.ltd/mt5/mt5setup.exe \
+    https://download.mql5.com/cdn/web/metaquotes.software.corp/mt5/mt5setup.exe \
     || { log "ERROR: mt5setup.exe download failed"; sleep infinity; }
   ls -l /tmp/mt5setup.exe
 
-  log "step 6/6 silent MT5 install (/auto, timeout 900s)"
-  timeout 900 wine /tmp/mt5setup.exe /auto >/tmp/mt5setup.log 2>&1
-  log "mt5setup exit=$?"
-  # installer may spawn children; wait briefly for terminal to appear
-  for i in $(seq 1 60); do [ -f "$TERMINAL" ] && break; sleep 5; done
+  log "step 6/6 silent MT5 install (/auto, up to 2 attempts)"
+  for attempt in 1 2; do
+    [ -f "$TERMINAL" ] && break
+    log "mt5setup attempt $attempt"
+    timeout 900 wine /tmp/mt5setup.exe /auto 2>&1 | tail -20
+    log "mt5setup attempt $attempt exit=${PIPESTATUS[0]}"
+    for i in $(seq 1 36); do [ -f "$TERMINAL" ] && break; sleep 5; done
+    wineserver -k 2>/dev/null || true
+    sleep 5
+  done
+  find "$WINEPREFIX" -maxdepth 6 -iname 'terminal*.exe' 2>/dev/null | head
 else
   log "MT5 already installed in prefix, skipping install"
 fi
