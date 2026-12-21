@@ -69,16 +69,25 @@ if [ ! -f "$TERMINAL" ]; then
     || { log "ERROR: mt5setup.exe download failed"; sleep infinity; }
   ls -l /tmp/mt5setup.exe
 
-  log "step 6/6 silent MT5 install (/auto, up to 2 attempts)"
-  for attempt in 1 2; do
-    [ -f "$TERMINAL" ] && break
-    log "mt5setup attempt $attempt"
-    timeout 900 wine /tmp/mt5setup.exe /auto 2>&1 | tail -20
-    log "mt5setup attempt $attempt exit=${PIPESTATUS[0]}"
-    for i in $(seq 1 36); do [ -f "$TERMINAL" ] && break; sleep 5; done
+  log "step 6/6 MT5 install: /auto first, GUI installer as fallback"
+  timeout 900 wine /tmp/mt5setup.exe /auto 2>&1 | tail -20
+  log "mt5setup /auto exit=${PIPESTATUS[0]}"
+  for i in $(seq 1 24); do [ -f "$TERMINAL" ] && break; sleep 5; done
+  if [ ! -f "$TERMINAL" ]; then
+    # Current mt5setup builds exit 0 under /auto without installing
+    # (observed twice 2026-12-21, with and without Wine Mono). Launch
+    # the GUI installer on the noVNC desktop and wait for a human/agent
+    # to click through it; the prefix is persistent so this is one-time.
     wineserver -k 2>/dev/null || true
     sleep 5
-  done
+    log "launching GUI mt5setup on noVNC desktop - click Next/Install there"
+    wine /tmp/mt5setup.exe >/tmp/mt5setup-gui.log 2>&1 &
+    for i in $(seq 1 360); do
+      [ -f "$TERMINAL" ] && break
+      if [ $((i % 12)) -eq 0 ]; then log "waiting for GUI install to finish ($((i*5))s)"; fi
+      sleep 5
+    done
+  fi
   find "$WINEPREFIX" -maxdepth 6 -iname 'terminal*.exe' 2>/dev/null | head
 else
   log "MT5 already installed in prefix, skipping install"
