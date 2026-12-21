@@ -15,7 +15,7 @@ RUN dpkg --add-architecture i386 \
       ca-certificates curl wget gnupg \
       xvfb openbox x11vnc novnc websockify \
       fonts-liberation2 fonts-dejavu-core cabextract procps psmisc \
-      libegl1 libgl1-mesa-dri libvulkan1 mesa-vulkan-drivers \
+      libegl1 libgl1-mesa-dri libvulkan1 mesa-vulkan-drivers libegl1:i386 libgl1-mesa-dri:i386 libvulkan1:i386 mesa-vulkan-drivers:i386 libgl1:i386 \
  && mkdir -pm755 /etc/apt/keyrings \
  && wget -qO- https://dl.winehq.org/wine-builds/winehq.key | gpg --dearmor -o /etc/apt/keyrings/winehq-archive.key \
  && wget -qNP /etc/apt/sources.list.d/ https://dl.winehq.org/wine-builds/ubuntu/dists/noble/winehq-noble.sources \
