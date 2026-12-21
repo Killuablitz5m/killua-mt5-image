@@ -16,13 +16,14 @@ RUN dpkg --add-architecture i386 \
       xvfb openbox x11vnc novnc websockify \
       fonts-liberation2 fonts-dejavu-core cabextract procps psmisc \
  && mkdir -pm755 /etc/apt/keyrings \
- && wget -qO /etc/apt/keyrings/winehq-archive.key https://dl.winehq.org/wine-builds/winehq.key \
+ && wget -qO- https://dl.winehq.org/wine-builds/winehq.key | gpg --dearmor -o /etc/apt/keyrings/winehq-archive.key \
  && wget -qNP /etc/apt/sources.list.d/ https://dl.winehq.org/wine-builds/ubuntu/dists/noble/winehq-noble.sources \
  && apt-get update \
  && apt-get install -y --install-recommends \
       winehq-staging=11.23~noble-1 \
       wine-staging=11.23~noble-1 \
       wine-staging-amd64=11.23~noble-1 \
+      wine-staging-i386=11.23~noble-1 \
  && wine --version \
  && apt-get clean \
  && rm -rf /var/lib/apt/lists/*
