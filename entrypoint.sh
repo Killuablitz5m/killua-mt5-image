@@ -46,6 +46,22 @@ log "noVNC listening on 6901"
 
 TERMINAL="$WINEPREFIX/drive_c/Program Files/MetaTrader 5/terminal64.exe"
 
+# Diagnostics: are the graphics libs actually on disk / in ld cache?
+ls /usr/lib/x86_64-linux-gnu/libEGL.so.1 /usr/lib/i386-linux-gnu/libEGL.so.1 \
+   /usr/lib/x86_64-linux-gnu/libvulkan.so.1 /usr/lib/i386-linux-gnu/libvulkan.so.1 2>&1
+ldconfig -p | grep -E "libEGL|libvulkan" || true
+
+# Prefix created as root / with broken wineboot may lack explorer.exe
+# (err:win:get_desktop_window failed to start explorer c000003a).
+# One-time reset to a fresh prefix owned by the mt5 user.
+if [ ! -f /data/.prefix-v2 ] && [ ! -f "$TERMINAL" ]; then
+  log "resetting Wine prefix to fresh v2 (old moved aside)"
+  mv "$WINEPREFIX" "$WINEPREFIX.old-$(date +%s)" 2>/dev/null || true
+  mkdir -p "$WINEPREFIX"
+  chown -R mt5:mt5 "$WINEPREFIX"
+  touch /data/.prefix-v2
+fi
+
 if [ ! -f "$TERMINAL" ]; then
   log "step 3/6 initializing Wine prefix (win10)"
   run_wine winecfg -v win10 2>&1 | tail -5 || true
