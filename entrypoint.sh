@@ -104,7 +104,13 @@ if [ ! -f "$TERMINAL" ]; then
     run_wine wineserver -k 2>/dev/null || true
     sleep 5
     log "launching GUI mt5setup on noVNC desktop - click Next/Install there"
+    # Diagnostic: if Notepad shows but mt5setup does not, Wine GUI works
+    # and mt5setup itself is dying (anti-debugger); if neither shows,
+    # the Wine display path is broken.
+    run_wine wine notepad >/tmp/notepad.log 2>&1 &
     run_wine wine /tmp/mt5setup.exe 2>&1 | tail -50 &
+    sleep 20
+    ps aux | grep -E "notepad|mt5setup|explorer" | grep -v grep || true
     for i in $(seq 1 360); do
       [ -f "$TERMINAL" ] && break
       if [ $((i % 12)) -eq 0 ]; then log "waiting for GUI install to finish ($((i*5))s)"; fi
