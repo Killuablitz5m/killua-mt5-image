@@ -54,17 +54,17 @@ ldconfig -p | grep -E "libEGL|libvulkan" || true
 # Prefix created as root / with broken wineboot may lack explorer.exe
 # (err:win:get_desktop_window failed to start explorer c000003a).
 # One-time reset to a fresh prefix owned by the mt5 user.
-if [ ! -f /data/.prefix-v2 ] && [ ! -f "$TERMINAL" ]; then
-  log "resetting Wine prefix to fresh v2 (old moved aside)"
+if [ ! -f /data/.prefix-v3 ] && [ ! -f "$TERMINAL" ]; then
+  log "resetting Wine prefix to fresh v3 official-path (old moved aside)"
   mv "$WINEPREFIX" "$WINEPREFIX.old-$(date +%s)" 2>/dev/null || true
   mkdir -p "$WINEPREFIX"
   chown -R mt5:mt5 "$WINEPREFIX"
-  touch /data/.prefix-v2
+  touch /data/.prefix-v3
 fi
 
 if [ ! -f "$TERMINAL" ]; then
-  log "step 3/6 initializing Wine prefix (win10)"
-  run_wine winecfg -v win10 2>&1 | tail -5 || true
+  log "step 3/6 initializing Wine prefix (win11)"
+  run_wine winecfg -v win11 2>&1 | tail -5 || true
   timeout 120 "${RUN_WINE[@]}" wineboot --init 2>&1 | tail -5 || true
   run_wine wineserver -w 2>/dev/null || true
 
@@ -72,9 +72,9 @@ if [ ! -f "$TERMINAL" ]; then
   # mscoree=d and no Mono installed, mt5setup /auto exits 0 in seconds
   # without installing anything (observed 2026-12-21).
   if [ ! -d "$WINEPREFIX/drive_c/windows/mono" ]; then
-    log "step 4/6 installing Wine Mono 8.0.0"
+    log "step 4/6 installing Wine Mono 11.3.0"
     if curl -fsSL --max-time 300 -o /tmp/mono.msi \
-        https://dl.winehq.org/wine/wine-mono/8.0.0/wine-mono-8.0.0-x86.msi; then
+        https://dl.winehq.org/wine/wine-mono/11.3.0/wine-mono-11.3.0-x86.msi; then
       timeout 600 "${RUN_WINE[@]}" wine msiexec /i /tmp/mono.msi /qn 2>&1 | tail -5
       log "mono msiexec exit=${PIPESTATUS[0]}"
     else
@@ -85,6 +85,17 @@ if [ ! -f "$TERMINAL" ]; then
   else
     log "step 4/6 Wine Mono already present"
   fi
+
+  log "step 4b/6 installing WebView2 (official mt5linux.sh path)"
+  if curl -fsSL --max-time 300 -o /tmp/webview2.exe \
+      https://download.mql5.com/cdn/web/metaquotes.software.corp/mt5/MicrosoftEdgeWebview2Setup.exe; then
+    timeout 600 "${RUN_WINE[@]}" wine /tmp/webview2.exe /silent /install 2>&1 | tail -5
+    log "webview2 exit=${PIPESTATUS[0]}"
+  else
+    log "WARNING: WebView2 download failed"
+  fi
+  run_wine wineserver -k 2>/dev/null || true
+  sleep 5
 
   log "step 5/6 downloading official mt5setup.exe"
   curl -fsSL --max-time 300 -o /tmp/mt5setup.exe \
